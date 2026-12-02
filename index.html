@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bảng link</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f1f1f4);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8a8e);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --ok: #2e9d57;
+    --warn: #e08a00;
+    --bad: #d93a3a;
+    --line: color-mix(in srgb, var(--hint) 30%, transparent);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 16px 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--hint); font-size: 13px; margin-top: 2px; }
+  .stats { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .pill { border-radius: 999px; padding: 4px 10px; font-size: 13px; background: var(--card); }
+  .pill b { font-weight: 600; }
+  .filter { margin-left: auto; border: 1px solid var(--line); background: var(--card); color: var(--text);
+            border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+  .filter.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  main { padding: 4px 12px 96px; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; margin: 8px 0; }
+  .card.hidden { display: none; }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .name { font-weight: 600; flex: 1; min-width: 0; }
+  .tag { font-size: 12px; white-space: nowrap; border-radius: 999px; padding: 2px 8px; }
+  .tag.has { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+  .tag.none { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+  .waiting { margin: 8px 0 0; padding: 0; list-style: none; }
+  .waiting li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hint);
+                padding: 3px 0; border-top: 1px dashed var(--line); }
+  .waiting li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .waiting li.del span { text-decoration: line-through; color: var(--bad); }
+  .x { border: 0; background: none; color: var(--hint); font-size: 16px; padding: 0 4px; cursor: pointer; }
+  .waiting li.del .x { color: var(--bad); }
+  textarea { width: 100%; margin-top: 8px; min-height: 40px; resize: none; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--bg); color: var(--text);
+             padding: 8px 10px; font: inherit; font-size: 14px; }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .note { font-size: 12px; margin-top: 4px; min-height: 0; }
+  .note .add { color: var(--ok); }
+  .note .dup { color: var(--warn); }
+  .empty { color: var(--hint); text-align: center; padding: 40px 0; }
+  #fallback { display: none; position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 14px;
+              border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text);
+              font: inherit; font-weight: 600; }
+  #fallback:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bảng link</h1>
+  <div class="sub" id="sub"></div>
+  <div class="stats">
+    <span class="pill" id="sPages"></span>
+    <span class="pill" id="sLinks"></span>
+    <button class="filter" id="filter" type="button">Chỉ page chưa có link</button>
+  </div>
+</header>
+<main id="list"></main>
+<button id="fallback" type="button">Gửi</button>
+
+<script>
+(() => {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const inTelegram = !!(tg && tg.initData);
+  const LINK_RE = /https?:\/\/(?:v\.douyin\.com|www\.douyin\.com|www\.iesdouyin\.com)\/[^\s，。]+/g;
+  const MAX_BYTES = 4000;  // Telegram limit for sendData is 4096 bytes
+
+  // Compact form shared with the bot: "~v/abc/" = https://v.douyin.com/abc/ , "~w/..." = https://www.douyin.com/...
+  const expand = s => s.startsWith("~v/") ? "https://v.douyin.com/" + s.slice(3)
+                    : s.startsWith("~w/") ? "https://www.douyin.com/" + s.slice(3)
+                    : s.startsWith("~i/") ? "https://www.iesdouyin.com/" + s.slice(3) : s;
+  const compact = s => s.replace(/^https:\/\/v\.douyin\.com\//, "~v/")
+                        .replace(/^https:\/\/www\.douyin\.com\//, "~w/")
+                        .replace(/^https:\/\/www\.iesdouyin\.com\//, "~i/");
+  const short = s => s.replace(/^https?:\/\/(www\.)?/, "");
+  const vid = s => (s.match(/\/(?:video|note)\/(\d{15,})/) || [])[1] || s.replace(/\/+$/, "");
+
+  // State from the bot: ?s=<base64url JSON {t:"time", p:[[name, [compact links]], ...]}>
+  let state = { t: "", p: [] };
+  try {
+    const raw = new URLSearchParams(location.search).get("s");
+    if (raw) {
+      const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+      state = JSON.parse(new TextDecoder().decode(bytes));
+    }
+  } catch (e) { console.error("Không đọc được dữ liệu bảng", e); }
+
+  const pages = state.p.map(([name, links, n]) => ({
+    name,
+    waiting: (links || []).map(expand),
+    count: typeof n === "number" ? n : (links || []).length,   // n is sent when the list was too long to include
+    del: new Set(),
+    text: "",
+  }));
+  const waitingIds = new Map();  // video id / link -> page name
+  pages.forEach(p => p.waiting.forEach(l => waitingIds.set(vid(l), p.name)));
+
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  $("sub").textContent = state.t ? `Số liệu lúc ${state.t} · bấm Gửi để lưu` : "Bấm Gửi để lưu";
+
+  let onlyEmpty = false;
+  $("filter").onclick = () => { onlyEmpty = !onlyEmpty; $("filter").classList.toggle("on", onlyEmpty); render(); };
+
+  function newLinks(p) {
+    const seen = new Set();
+    const out = [], dups = [];
+    for (const l of (p.text.match(LINK_RE) || [])) {
+      const id = vid(l);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const at = waitingIds.get(id);
+      if (at) dups.push(at); else out.push(l);
+    }
+    return { out, dups };
+  }
+
+  function allNew() {   // also catch the same link typed under two pages
+    const owner = new Map(), result = new Map();
+    for (const p of pages) {
+      const { out, dups } = newLinks(p);
+      const mine = [], twice = [];
+      for (const l of out) {
+        const id = vid(l);
+        if (owner.has(id)) twice.push(owner.get(id)); else { owner.set(id, p.name); mine.push(l); }
+      }
+      result.set(p, { out: mine, dups, twice });
+    }
+    return result;
+  }
+
+  function render() {
+    const list = $("list");
+    list.innerHTML = "";
+    let shown = 0;
+    pages.forEach((p, i) => {
+      const card = document.createElement("section");
+      card.className = "card";
+      const has = p.count > 0;
+      if (onlyEmpty && has) card.classList.add("hidden"); else shown++;
+      card.innerHTML = `
+        <div class="top"><div class="name">${esc(p.name)}</div>
+          <span class="tag ${has ? "has" : "none"}">${has ? p.count + " link đang chờ" : "chưa có link"}</span></div>
+        <ul class="waiting">${p.waiting.map((l, j) =>
+          `<li class="${p.del.has(l) ? "del" : ""}"><span>${esc(short(l))}</span>
+           <button class="x" type="button" data-i="${i}" data-j="${j}" aria-label="Xoá link">✕</button></li>`).join("")}</ul>
+        <textarea rows="1" data-i="${i}" placeholder="Dán link mới cho page này…">${esc(p.text)}</textarea>
+        <div class="note" id="note${i}"></div>`;
+      list.appendChild(card);
+    });
+    if (!pages.length) list.innerHTML = `<div class="empty">Chưa có dữ liệu page. Mở bảng từ nút 📝 Bảng link trong bot.</div>`;
+    else if (!shown) list.insertAdjacentHTML("beforeend", `<div class="empty">Page nào cũng có link rồi 👍</div>`);
+    list.querySelectorAll("textarea").forEach(t => { grow(t); t.oninput = () => { pages[t.dataset.i].text = t.value; grow(t); update(); }; });
+    list.querySelectorAll(".x").forEach(b => b.onclick = () => {
+      const p = pages[b.dataset.i], l = p.waiting[b.dataset.j];
+      p.del.has(l) ? p.del.delete(l) : p.del.add(l);
+      b.parentElement.classList.toggle("del", p.del.has(l));
+      update();
+    });
+    update();
+  }
+
+  function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 220) + "px"; }
+
+  function payload() {
+    const add = {}, del = {};
+    let nAdd = 0, nDel = 0;
+    for (const [p, r] of allNew()) {
+      if (r.out.length) { add[p.name] = r.out.map(compact); nAdd += r.out.length; }
+      if (p.del.size) { del[p.name] = [...p.del].map(compact); nDel += p.del.size; }
+    }
+    return { data: JSON.stringify({ v: 1, add, del }), nAdd, nDel };
+  }
+
+  function update() {
+    const res = allNew();
+    pages.forEach((p, i) => {
+      const r = res.get(p), note = $("note" + i);
+      if (!note) return;
+      const parts = [];
+      if (r.out.length) parts.push(`<span class="add">+${r.out.length} link mới</span>`);
+      if (r.dups.length) parts.push(`<span class="dup">${r.dups.length} link đã có sẵn (${esc([...new Set(r.dups)].join(", "))}), sẽ bỏ qua</span>`);
+      if (r.twice.length) parts.push(`<span class="dup">${r.twice.length} link trùng với ô ${esc([...new Set(r.twice)].join(", "))}, sẽ bỏ qua</span>`);
+      note.innerHTML = parts.join(" · ");
+    });
+    const withLinks = pages.filter(p => p.count > 0 || (res.get(p).out.length > 0)).length;
+    const total = pages.reduce((s, p) => s + p.count, 0);
+    $("sPages").innerHTML = `<b>${withLinks}/${pages.length}</b> page có link`;
+    $("sLinks").innerHTML = `<b>${total}</b> link đang chờ`;
+
+    const { nAdd, nDel } = payload();
+    const label = nAdd || nDel
+      ? "Gửi" + (nAdd ? ` ${nAdd} link mới` : "") + (nDel ? `${nAdd ? "," : ""} xoá ${nDel}` : "")
+      : "";
+    if (inTelegram) {
+      if (label) { tg.MainButton.setText(label); tg.MainButton.show(); tg.enableClosingConfirmation(); }
+      else { tg.MainButton.hide(); tg.disableClosingConfirmation(); }
+    } else {
+      const b = $("fallback");
+      b.style.display = "block";
+      b.disabled = !label;
+      b.textContent = label || "Chưa có gì để gửi";
+    }
+  }
+
+  function send() {
+    const { data, nAdd, nDel } = payload();
+    if (!nAdd && !nDel) return;
+    const bytes = new TextEncoder().encode(data).length;
+    if (bytes > MAX_BYTES) {
+      const msg = "Nhiều link quá cho một lần gửi. Hãy gửi bớt một nửa trước, mở lại bảng rồi gửi phần còn lại.";
+      inTelegram ? tg.showAlert(msg) : alert(msg);
+      return;
+    }
+    if (inTelegram) { tg.disableClosingConfirmation(); tg.sendData(data); }
+    else { console.log("sendData", data); alert("Thử ngoài Telegram — dữ liệu sẽ gửi:\n" + data); }
+  }
+
+  if (inTelegram) {
+    tg.ready();
+    tg.expand();
+    tg.MainButton.onClick(send);
+  }
+  $("fallback").onclick = send;
+  render();
+})();
+</script>
+</body>
+</html>
