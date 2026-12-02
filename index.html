@@ -75,7 +75,7 @@
 <script>
 (() => {
   const tg = window.Telegram && window.Telegram.WebApp;
-  const inTelegram = !!(tg && tg.initData);
+  const inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
   const LINK_RE = /https?:\/\/(?:v\.douyin\.com|www\.douyin\.com|www\.iesdouyin\.com)\/[^\s，。]+/g;
   const MAX_BYTES = 4000;  // Telegram limit for sendData is 4096 bytes
 
