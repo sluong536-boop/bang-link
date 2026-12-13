@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vòng tròn bí mật</title>
+<meta name="claude:search" content="Công cụ bốc thăm vòng tròn bí mật: nhập danh sách tên, trang xếp mọi người thành một vòng ngẫu nhiên để mỗi người bốc được đúng một người khác, không ai trùng, không ai tự bốc mình. Mỗi người chỉ xem được người mình bốc, bằng cách truyền tay điện thoại hoặc mở link riêng hiện ngay tên người mình bốc được kèm lời chúc chuẩn bị quà Giáng sinh. Giống Secret Santa, bốc thăm tặng quà, kris kringle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8c1d3a,#3b0c19);--bg2:light-dark(#a3274a,#511325);--card:light-dark(#fff,#1e0a10);--ct:light-dark(#2a0c14,#f6e9ec);--mut:light-dark(#76525c,#c7a6af);--line:light-dark(#ecd9de,#43202a);--gold:#ffc94d;--wine:light-dark(#8c1d3a,#ff8fa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 48px}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:20px;margin:0 0 10px;line-height:1.2}
+.lead{margin:0 0 24px;max-width:60ch;color:#fbe3ea}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ring{position:relative;max-width:520px;width:100%;margin:0 auto}
+.ring svg{width:100%;height:auto;display:block}
+.card{background:var(--card);color:var(--ct);border-radius:18px;padding:clamp(16px,3vw,26px);box-shadow:0 14px 40px #0004}
+.card+.card{margin-top:18px}
+label{font-weight:600;display:block;margin-bottom:6px}
+textarea,input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ct);background:transparent;border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:220px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.err{color:#d6284f;font-weight:600;font-size:15px;min-height:1.4em;margin:8px 0 0}
+button{font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:12px;border:2px solid transparent;cursor:pointer}
+.pri{background:var(--wine);color:light-dark(#fff,#2a0c14)}
+.gold{background:var(--gold);color:#2a0c14}
+.sec{background:transparent;color:var(--ct);border-color:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.tabs{display:flex;gap:6px;background:light-dark(#f6eaed,#2c1118);padding:5px;border-radius:14px;margin-bottom:16px}
+.tabs button{flex:1;background:transparent;color:var(--ct);padding:8px 10px}
+.tabs button[aria-selected=true]{background:var(--card);box-shadow:0 2px 8px #0002}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.people button{background:light-dark(#fbf1f3,#2c1118);color:var(--ct);border-color:var(--line);text-align:left;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.people button.seen{opacity:.55}
+.people small{font-weight:400;color:var(--mut);font-size:13px;white-space:nowrap}
+.msgs{display:grid;gap:10px}
+.msg{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.msg b{font-size:17px}
+.msg code{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.msg>div{flex:1 1 180px}
+.done{color:#1d8a4f;font-weight:600}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.chain span{background:light-dark(#fbf1f3,#2c1118);border-radius:999px;padding:4px 12px;font-weight:600}
+.chain i{font-style:normal;color:var(--mut)}
+.out{margin-top:12px;font-size:18px}
+.out strong{color:var(--wine);font-size:26px;display:block}
+dialog{border:0;padding:0;background:transparent;max-width:min(460px,calc(100% - 32px));width:100%}
+dialog::backdrop{background:#1a0509e6}
+.sheet{background:var(--card);color:var(--ct);border-radius:22px;padding:28px 24px;text-align:center}
+.sheet h2{font-size:24px}
+.sheet .big{font-size:clamp(36px,10vw,52px);font-weight:800;line-height:1.05;color:var(--wine);margin:14px 0 6px;overflow-wrap:anywhere}
+.sheet .row{justify-content:center}
+.foot{margin-top:28px;font-size:14px;color:#f3c9d4;max-width:70ch}
+.gift{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px max(4vw,16px);background:radial-gradient(circle at 50% 30%,var(--bg2),var(--bg) 70%)}
+.gift .sheet{max-width:520px;width:100%;padding:32px 24px 36px}
+.gift svg{width:min(150px,40vw);height:auto;margin:-80px auto 4px;display:block;filter:drop-shadow(0 10px 18px #0005)}
+.gift p{font-size:18px;margin:0}
+.gift .big{margin:12px 0 14px}
+.lk{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere;margin-top:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.94);opacity:0}}}
+</style>
+</head>
+<body>
+<section class="gift" id="gift" hidden>
+  <div class="sheet" style="margin-top:70px">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <rect x="14" y="52" width="92" height="60" rx="6" fill="#c8243f"/>
+      <rect x="14" y="52" width="46" height="60" rx="6" fill="#e0334f"/>
+      <rect x="8" y="38" width="104" height="20" rx="5" fill="#e0334f"/>
+      <rect x="60" y="38" width="52" height="20" rx="5" fill="#c8243f"/>
+      <rect x="52" y="38" width="16" height="74" fill="#ffc94d"/>
+      <rect x="62" y="38" width="6" height="74" fill="#e8a92a"/>
+      <path d="M60 38C44 12 22 18 30 32c4 7 18 7 30 6z" fill="#ffc94d"/>
+      <path d="M60 38c16-26 38-20 30-6-4 7-18 7-30 6z" fill="#e8a92a"/>
+      <circle cx="60" cy="38" r="7" fill="#ffc94d"/>
+    </svg>
+    <p id="g-hi"></p>
+    <p style="margin-top:10px">Chúc mừng bạn đã bốc trúng</p>
+    <div class="big" id="g-name"></div>
+    <p>Hãy chuẩn bị 1 món quà Giáng sinh tới người ấy nhé!</p>
+  </div>
+</section>
+<main id="tool">
+<h1>Vòng tròn bí mật</h1>
+<p class="lead">Mỗi người bốc được đúng một người khác, xếp thành một vòng khép kín: không ai tự bốc mình, không ai bị bốc hai lần, và chỉ mình bạn biết mình bốc ai.</p>
+
+<div class="grid">
+  <div class="ring"><svg id="ring" viewBox="0 0 440 440" role="img" aria-label="Vòng tròn người chơi"></svg></div>
+
+  <div>
+    <section class="card" id="setup">
+      <h2>1. Nhập tên cả nhóm</h2>
+      <label for="names">Mỗi dòng một người</label>
+      <textarea id="names" spellcheck="false">An
+Bình
+Chi
+Dũng
+Giang
+Hà
+Khoa
+Linh
+Minh
+Ngọc</textarea>
+      <p class="hint">Tên mẫu, sửa lại thành tên nhóm bạn. Cần ít nhất 3 người, không trùng tên.</p>
+      <p class="err" id="err"></p>
+      <div class="row"><button class="gold" id="go">Bốc thăm</button></div>
+    </section>
+
+    <section class="card" id="play" hidden>
+      <h2>2. Mỗi người xem người mình bốc</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-pass" aria-selected="true">Truyền tay 1 máy</button>
+        <button role="tab" id="t-code" aria-selected="false">Gửi mã riêng</button>
+      </div>
+      <div id="p-pass">
+        <p class="hint" style="margin:0 0 12px">Đưa máy cho từng người. Họ bấm tên mình, xem xong thì ẩn đi rồi đưa người tiếp theo.</p>
+        <div class="people" id="people"></div>
+      </div>
+      <div id="p-code" hidden>
+        <p class="hint" style="margin:0 0 12px">Mỗi người có một link riêng. Bấm vào là hiện ngay tên người mình bốc được. Copy link của ai thì nhắn riêng cho đúng người đó. Đuôi link là mã hoá nên bạn nhìn vào cũng không đọc ra tên.</p>
+        <label for="link">Link chia sẻ của trang này</label>
+        <input type="text" id="link" placeholder="Dán link lấy từ nút Share vào đây">
+        <p class="err" id="lerr"></p>
+        <div class="msgs" id="msgs" style="margin-top:14px"></div>
+      </div>
+      <div class="row">
+        <button class="sec" id="again">Bốc lại từ đầu</button>
+        <button class="sec" id="showall">Công bố cả vòng</button>
+      </div>
+      <div id="all" hidden></div>
+    </section>
+
+    <section class="card" id="decode">
+      <h2>Xem mã của tôi</h2>
+      <label for="code">Dán mã bạn được nhắn vào đây</label>
+      <input type="text" id="code" autocomplete="off" spellcheck="false">
+      <div class="row"><button class="pri" id="open">Xem</button></div>
+      <div class="out" id="out" aria-live="polite"></div>
+    </section>
+  </div>
+</div>
+<p class="foot">Kết quả lưu trên máy đang mở trang này. Link riêng tự chứa kết quả (đã mã hoá) nên mở ở máy nào cũng xem được.</p>
+</main>
+
+<dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const K='vong-tron-bi-mat-v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let st={names:[],to:null,seen:[],link:''};
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.names))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+
+/* mã hoá: base32 không dùng l,o,0,1 */
+const B='abcdefghijkmnpqrstuvwxyz23456789';
+const stream=seed=>{let x=seed;return()=>{x=(x*48271)%2147483647;return x&255}};
+function b32(bytes){let bits=0,v=0,o='';for(const x of bytes){v=(v<<8)|x;bits+=8;while(bits>=5){bits-=5;o+=B[(v>>>bits)&31]}v&=(1<<bits)-1}if(bits)o+=B[(v<<(5-bits))&31];return o}
+function unb32(s){let bits=0,v=0;const o=[];for(const ch of s){const i=B.indexOf(ch);if(i<0)return null;v=(v<<5)|i;bits+=5;if(bits>=8){bits-=8;o.push((v>>>bits)&255)}v&=(1<<bits)-1}return o}
+function enc(g,t){
+  const p=new TextEncoder().encode(g+'\n'+t);
+  const s=crypto.getRandomValues(new Uint8Array(2));
+  const k=stream(s[0]*256+s[1]+1);
+  let sum=0;const o=[s[0],s[1]];
+  for(const c of p){sum=(sum+c)&255;o.push(c^k())}
+  o.push(sum^k());
+  return b32(o).match(/.{1,5}/g).join('-');
+}
+function dec(code){
+  const c=code.toLowerCase().replace(/^.*#m-/,'').replace(/[^a-z0-9]/g,'');
+  const b=unb32(c);if(!b||b.length<5)return null;
+  const k=stream(b[0]*256+b[1]+1);let sum=0;const p=[];
+  for(let i=2;i<b.length-1;i++){const x=b[i]^k();p.push(x);sum=(sum+x)&255}
+  if(((b[b.length-1]^k())&255)!==sum)return null;
+  const txt=new TextDecoder().decode(new Uint8Array(p));const i=txt.indexOf('\n');
+  return i<0?null:{g:txt.slice(0,i),t:txt.slice(i+1)};
+}
+
+function drawRing(){
+  const n=st.to?st.names.length:$('#names').value.split('\n').map(s=>s.trim()).filter(Boolean).length;
+  const names=st.to?st.names:$('#names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const cx=220,cy=220,r=150;let h='';
+  h+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff55" stroke-width="3" stroke-dasharray="${st.to?'0':'6 8'}"/>`;
+  names.forEach((nm,i)=>{
+    const a=-Math.PI/2+i*2*Math.PI/Math.max(n,1),x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
+    const seen=st.to&&st.seen.includes(i);
+    const lx=cx+(r+26)*Math.cos(a),ly=cy+(r+26)*Math.sin(a)+5;
+    const an=Math.abs(Math.cos(a))<.25?'middle':Math.cos(a)>0?'start':'end';
+    h+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="${seen?'#ffc94d':'#fff'}" stroke="#ffc94d" stroke-width="3"/>`;
+    if(seen)h+=`<path d="M${(x-6).toFixed(1)} ${y.toFixed(1)}l4 4 8-9" fill="none" stroke="#2a0c14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    h+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${an}" fill="#fff" font-size="15" font-weight="600">${esc(nm.length>12?nm.slice(0,11)+'…':nm)}</text>`;
+  });
+  const seenN=st.to?st.seen.length:0;
+  h+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#fff" font-size="46" font-weight="800">${st.to?seenN+'/'+n:n}</text>`;
+  h+=`<text x="${cx}" y="${cy+24}" text-anchor="middle" fill="#fbe3ea" font-size="15">${st.to?'người đã xem':'người trong vòng'}</text>`;
+  $('#ring').innerHTML=h;
+}
+
+function render(){
+  const on=!!st.to;
+  $('#setup').hidden=on;$('#play').hidden=!on;
+  if(on){
+    $('#people').innerHTML=st.names.map((n,i)=>`<button data-i="${i}" class="${st.seen.includes(i)?'seen':''}"><span>${esc(n)}</span>${st.seen.includes(i)?'<small>đã xem</small>':''}</button>`).join('');
+    $('#link').value=st.link||'';
+    renderMsgs();
+  }
+  drawRing();
+}
+
+let codes=[];
+function renderMsgs(){
+  if(codes.length!==st.names.length)codes=st.names.map((n,i)=>enc(n,st.names[st.to[i]]));
+  const base=baseLink();
+  $('#lerr').textContent=base?'':'Dán link chia sẻ vào ô trên thì mới tạo được link riêng.';
+  $('#msgs').innerHTML=st.names.map((n,i)=>`<div class="msg"><div><b>${esc(n)}</b><span class="lk">${base?esc(base+'#m-'+codes[i]):'Mã: '+codes[i]}</span></div><button class="sec" data-c="${i}"${base?'':' disabled'}>Copy link</button></div>`).join('');
+}
+function baseLink(){return (st.link||'').trim().replace(/#.*$/,'')}
+function msgText(i){return baseLink()+'#m-'+codes[i]}
+
+function doDraw(){
+  const names=$('#names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const low=names.map(s=>s.toLowerCase());
+  const dup=low.find((s,i)=>low.indexOf(s)!==i);
+  if(names.length<3){$('#err').textContent='Cần ít nhất 3 người.';return}
+  if(dup){$('#err').textContent='Tên bị trùng: '+names[low.indexOf(dup)]+'. Thêm họ hoặc ký hiệu để phân biệt.';return}
+  $('#err').textContent='';
+  const o=[...names.keys()];
+  for(let i=o.length-1;i>0;i--){const j=rnd(i+1);[o[i],o[j]]=[o[j],o[i]]}
+  const to=[];o.forEach((p,i)=>to[p]=o[(i+1)%o.length]);
+  st={names,to,seen:[],link:st.link||''};codes=[];save();render();
+}
+
+const dlg=$('#dlg'),sheet=$('#sheet');
+function sheetHTML(h){sheet.innerHTML=h;if(!dlg.open)dlg.showModal()}
+function askPerson(i){
+  const again=st.seen.includes(i);
+  sheetHTML(`<h2>Đưa máy cho ${esc(st.names[i])}</h2><p>${again?'<b>Bạn đã xem rồi.</b> Chỉ mở lại nếu quên. ':''}Những người khác quay đi chỗ khác nhé.</p><div class="row"><button class="sec" data-a="close">Huỷ</button><button class="gold" data-a="show" data-i="${i}">Tôi là ${esc(st.names[i])}, mở ra</button></div>`);
+}
+function showPerson(i){
+  sheetHTML(`<h2>${esc(st.names[i])} ơi, bạn bốc được</h2><div class="big">${esc(st.names[st.to[i]])}</div><p>Nhớ kỹ rồi ẩn đi trước khi đưa máy cho người khác.</p><div class="row"><button class="pri" data-a="hide" data-i="${i}">Đã nhớ, ẩn đi</button></div>`);
+}
+sheet.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const a=b.dataset.a,i=+b.dataset.i;
+  if(a==='show')showPerson(i);
+  else if(a==='hide'){if(!st.seen.includes(i))st.seen.push(i);save();dlg.close();sheet.innerHTML='';render()}
+  else if(a==='reset'){st.to=null;st.seen=[];codes=[];save();dlg.close();$('#all').hidden=true;$('#names').value=st.names.join('\n');render()}
+  else if(a==='all'){dlg.close();showAll()}
+  else{dlg.close();sheet.innerHTML=''}
+});
+dlg.addEventListener('close',()=>{sheet.innerHTML=''});
+
+function showAll(){
+  let i=0;const chain=[];
+  for(let k=0;k<st.names.length;k++){chain.push(st.names[i]);i=st.to[i]}
+  chain.push(st.names[0]);
+  $('#all').innerHTML=`<h2 style="margin-top:16px">Cả vòng</h2><div class="chain">${chain.map(esc).map(s=>`<span>${s}</span>`).join('<i>→</i>')}</div>`;
+  $('#all').hidden=false;
+}
+
+$('#go').addEventListener('click',doDraw);
+$('#names').addEventListener('input',()=>{if(!st.to)drawRing()});
+$('#people').addEventListener('click',e=>{const b=e.target.closest('button');if(b)askPerson(+b.dataset.i)});
+$('#again').addEventListener('click',()=>sheetHTML(`<h2>Bốc lại từ đầu?</h2><p>Kết quả hiện tại và các mã đã gửi sẽ không còn đúng nữa.</p><div class="row"><button class="sec" data-a="close">Thôi</button><button class="pri" data-a="reset">Bốc lại</button></div>`));
+$('#showall').addEventListener('click',()=>sheetHTML(`<h2>Công bố cả vòng?</h2><p>Mọi người đang nhìn màn hình sẽ thấy hết ai bốc ai. Chỉ làm khi đã trao quà xong.</p><div class="row"><button class="sec" data-a="close">Thôi</button><button class="pri" data-a="all">Công bố</button></div>`));
+const tab=w=>{$('#t-pass').setAttribute('aria-selected',w==='pass');$('#t-code').setAttribute('aria-selected',w==='code');$('#p-pass').hidden=w!=='pass';$('#p-code').hidden=w!=='code'};
+$('#t-pass').addEventListener('click',()=>tab('pass'));
+$('#t-code').addEventListener('click',()=>tab('code'));
+$('#link').addEventListener('input',e=>{st.link=e.target.value;save();renderMsgs()});
+$('#msgs').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  try{await navigator.clipboard.writeText(msgText(+b.dataset.c));b.textContent='Đã copy ✓'}
+  catch(err){b.textContent='Không copy được, bôi đen mã để copy'}
+});
+function openCode(v){
+  const r=dec(v||'');
+  $('#out').innerHTML=r?`Chào <b>${esc(r.g)}</b>! Chúc mừng bạn đã bốc trúng<strong>“${esc(r.t)}”</strong>Hãy chuẩn bị 1 món quà Giáng sinh tới người ấy nhé!`:(v?'<span class="err">Mã không đúng, kiểm tra lại xem copy đủ chưa.</span>':'');
+}
+$('#open').addEventListener('click',()=>openCode($('#code').value));
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')openCode($('#code').value)});
+function fromHash(){
+  const r=/^#m-/.test(location.hash)?dec(location.hash):null;
+  $('#gift').hidden=!r;$('#tool').hidden=!!r;
+  if(r){$('#g-hi').textContent='Chào '+r.g+'!';$('#g-name').textContent='“'+r.t+'”';document.title='Bạn bốc được ai?'}
+  else document.title='Vòng tròn bí mật';
+}
+window.addEventListener('hashchange',fromHash);
+fromHash();
+
+if(st.to)$('#names').value=st.names.join('\n');
+render();
+}
+</script>
+</body>
+</html>
